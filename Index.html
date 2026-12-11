@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Focus Lock Calculator</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono for crisp numbers -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    /* Ensure crisp touch interaction without double-tap zoom delays */
+    * {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #09090b;
+      color: #f4f4f5;
+      overflow-x: hidden;
+    }
+
+    .font-mono-calc {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Subtle pulse animation for armed shield */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.05); opacity: 0.3; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+
+    .animate-shield {
+      animation: pulse-ring 2s infinite ease-in-out;
+    }
+
+    /* Siren flash animation when alarm triggers */
+    @keyframes alarm-flash {
+      0%, 100% { background-color: rgba(153, 27, 27, 0.96); }
+      50% { background-color: rgba(220, 38, 38, 0.98); }
+    }
+
+    .alarm-active-bg {
+      animation: alarm-flash 0.5s infinite;
+    }
+
+    /* Tactile button press effect */
+    .calc-btn {
+      transition: transform 0.08s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .calc-btn:active {
+      transform: scale(0.94);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-zinc-950 text-zinc-100 antialiased selection:bg-emerald-500 selection:text-white">
+
+  <!-- TOP SECURITY / FOCUS LOCK HEADER -->
+  <header class="w-full max-w-md mx-auto px-4 pt-3 pb-2">
+    <div id="security-card" class="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-3 shadow-lg transition-all duration-300">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <!-- Status Icon Container -->
+          <div id="status-icon-wrap" class="relative flex items-center justify-center w-10 h-10 rounded-xl bg-zinc-800 text-zinc-400 transition-colors">
+            <svg id="icon-unlocked" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+            </svg>
+            <svg id="icon-locked" class="w-5 h-5 hidden text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-sm font-bold tracking-tight text-zinc-100">Exit Alarm Lock</h1>
+              <span id="status-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400">
+                Disarmed
+              </span>
+            </div>
+            <p id="status-subtext" class="text-[11px] text-zinc-400 leading-tight mt-0.5">
+              Tap Arm to unlock audio & guard tab exit
+            </p>
+          </div>
+        </div>
+
+        <!-- Arm / Disarm Toggle Button -->
+        <button
+          id="arm-toggle-btn"
+          type="button"
+          class="px-4 py-2.5 rounded-xl font-semibold text-xs tracking-wide uppercase transition-all shadow-md bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white shrink-0"
+        >
+          Arm Lock
+        </button>
+      </div>
+
+      <!-- Mobile Browser & Audio Info Bar -->
+      <div class="mt-2.5 pt-2 border-t border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-400">
+        <div class="flex items-center gap-1.5">
+          <span id="audio-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="audio-status-text">Mobile audio locked — tap Arm to enable</span>
+        </div>
+        <button id="test-siren-btn" type="button" class="text-zinc-400 hover:text-zinc-200 underline decoration-zinc-600 underline-offset-2 text-[11px] font-medium">
+          Test Sound
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CALCULATOR CONTAINER -->
+  <main class="flex-1 w-full max-w-md mx-auto px-4 pb-4 flex flex-col justify-end">
+    <!-- Display Screen -->
+    <section aria-label="Calculator Display" class="w-full rounded-3xl bg-zinc-900/70 border border-zinc-800/90 p-5 mb-3 flex flex-col justify-end items-end min-h-[135px] sm:min-h-[155px] shadow-inner overflow-hidden">
+      <!-- Previous Expression History -->
+      <div id="calc-history" class="font-mono-calc text-sm sm:text-base text-zinc-400 h-6 truncate max-w-full"></div>
+      <!-- Current Input / Result -->
+      <div id="calc-display" class="font-mono-calc text-4xl sm:text-5xl font-bold tracking-tight text-white mt-1 truncate max-w-full">
+        0
+      </div>
+    </section>
+
+    <!-- Keypad Grid -->
+    <section aria-label="Calculator Keypad" class="grid grid-cols-4 gap-2.5 sm:gap-3">
+      <!-- Row 1 -->
+      <button type="button" data-action="clear" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-rose-400 font-bold text-xl flex items-center justify-center shadow-sm">
+        AC
+      </button>
+      <button type="button" data-action="backspace" aria-label="Backspace" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-xl flex items-center justify-center shadow-sm">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z" />
+        </svg>
+      </button>
+      <button type="button" data-action="percent" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-emerald-400 font-bold text-xl flex items-center justify-center shadow-sm">
+        %
+      </button>
+      <button type="button" data-operator="/" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 font-bold text-2xl flex items-center justify-center shadow-sm">
+        ÷
+      </button>
+
+      <!-- Row 2 -->
+      <button type="button" data-number="7" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 text-white font-semibold text-2xl flex items-center justify-center shadow-sm">
+        7
+      </button>
+      <button type="button" data-number="8" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 text-white font-semibold text-2xl flex items-center justify-center shadow-sm">
+        8
+      </button>
+      <button type="button" data-number="9" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 text-white font-semibold text-2xl flex items-center justify-center shadow-sm">
+        9
+      </button>
+      <button type="button" data-operator="*" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 font-bold text-2xl flex items-center justify-center shadow-sm">
+        ×
+      </button>
+
+      <!-- Row 3 -->
+      <button type="button" data-number="4" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 text-white font-semibold text-2xl flex items-center justify-center shadow-sm">
+        4
+      </button>
+      <button type="button" data-number="5" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 text-white font-semibold text-2xl flex items-center justify-center shadow-sm">
+        5
+      </button>
+      <button type="button" data-number="6" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 text-white font-semibold text-2xl flex items-center justify-center shadow-sm">
+        6
+      </button>
+      <button type="button" data-operator="-" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 font-bold text-2xl flex items-center justify-center shadow-sm">
+        −
+      </button>
+
+      <!-- Row 4 -->
+      <button type="button" data-number="1" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 text-white font-semibold text-2xl flex items-center justify-center shadow-sm">
+        1
+      </button>
+      <button type="button" data-number="2" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 text-white font-semibold text-2xl flex items-center justify-center shadow-sm">
+        2
+      </button>
+      <button type="button" data-number="3" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 text-white font-semibold text-2xl flex items-center justify-center shadow-sm">
+        3
+      </button>
+      <button type="button" data-operator="+" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 font-bold text-2xl flex items-center justify-center shadow-sm">
+        +
+      </button>
+
+      <!-- Row 5 -->
+      <button type="button" data-action="negate" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 text-zinc-300 font-semibold text-xl flex items-center justify-center shadow-sm">
+        +/−
+      </button>
+      <button type="button" data-number="0" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 text-white font-semibold text-2xl flex items-center justify-center shadow-sm">
+        0
+      </button>
+      <button type="button" data-action="decimal" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 text-white font-bold text-2xl flex items-center justify-center shadow-sm">
+        .
+      </button>
+      <button type="button" data-action="equals" class="calc-btn h-16 sm:h-[72px] rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-2xl flex items-center justify-center shadow-lg shadow-emerald-500/20">
+        =
+      </button>
+    </section>
+
+    <!-- Subtle Mobile Advisory Note -->
+    <footer class="mt-3 text-center">
+      <p class="text-[11px] text-zinc-500 leading-relaxed">
+        Keep screen awake & volume up on mobile. Switching apps or tabs triggers the alarm.
+      </p>
+    </footer>
+  </main>
+
+  <!-- FULL-SCREEN ALARM TRIGGERED OVERLAY -->
+  <div
+    id="alarm-overlay"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="alarm-title"
+    class="fixed inset-0 z-50 hidden flex-col items-center justify-center p-6 text-center alarm-active-bg backdrop-blur-md"
+  >
+    <div class="w-full max-w-sm rounded-3xl bg-zinc-950/95 border-2 border-red-400 p-6 shadow-2xl">
+      <!-- Warning Bell Icon -->
+      <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-red-600/20 border-2 border-red-500 flex items-center justify-center text-red-500 animate-bounce">
+        <svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+      </div>
+
+      <span class="inline-block px-3 py-1 rounded-full bg-red-600 text-white text-xs font-extrabold uppercase tracking-widest mb-2">
+        Security Breach
+      </span>
+      <h2 id="alarm-title" class="text-2xl sm:text-3xl font-black text-white tracking-tight">
+        EXIT DETECTED! ALARM TRIGGERED!
+      </h2>
+      <p id="trigger-reason" class="text-sm text-red-200 mt-2 font-medium">
+        Focus lock broken: App switch or tab exit detected.
+      </p>
+      <p id="trigger-timestamp" class="text-xs text-zinc-400 mt-1 font-mono-calc"></p>
+
+      <!-- Dismiss Controls -->
+      <div class="mt-6 space-y-3">
+        <button
+          id="dismiss-alarm-btn"
+          type="button"
+          class="w-full py-4 px-5 rounded-2xl bg-white hover:bg-zinc-100 active:scale-95 text-red-700 font-extrabold text-base uppercase tracking-wider shadow-xl transition-all"
+        >
+          Dismiss & Stop Alarm
+        </button>
+        <p class="text-[11px] text-zinc-400">
+          Stopping the alarm keeps Focus Lock armed unless you disarm it at the top.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION BANNER (Replaces alert()) -->
+  <div
+    id="toast-banner"
+    class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 hidden items-center gap-2 px-4 py-2.5 rounded-full bg-zinc-800 border border-zinc-700 text-xs font-medium text-zinc-100 shadow-xl transition-all"
+  >
+    <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toast-message">Status updated</span>
+  </div>
+
+  <script>
+    /**
+     * FOCUS LOCK CALCULATOR & EXIT ALARM SYSTEM
+     * Self-contained Web Audio Siren + Mobile Vibration + Visibility/Page Exit Listeners
+     */
+
+    // ==========================================
+    // 1. STATE MANAGEMENT
+    // ==========================================
+    const state = {
+      // Calculator State
+      currentValue: '0',
+      previousValue: null,
+      operator: null,
+      waitingForOperand: false,
+      historyText: '',
+
+      // Security & Alarm State
+      isArmed: false,
+      isAlarmRinging: false,
+      audioUnlocked: false,
+      triggerCount: 0,
+      lastTriggerTime: 0
+    };
+
+    // Web Audio API & Timer References
+    let audioCtx = null;
+    let sirenOscillator = null;
+    let sirenGain = null;
+    let sirenInterval = null;
+    let vibrationInterval = null;
+    let toastTimeout = null;
+    let wakeLockSentinel = null;
+
+    // ==========================================
+    // 2. DOM ELEMENT REFERENCES
+    // ==========================================
+    const displayEl = document.getElementById('calc-display');
+    const historyEl = document.getElementById('calc-history');
+    const armToggleBtn = document.getElementById('arm-toggle-btn');
+    const securityCard = document.getElementById('security-card');
+    const statusIconWrap = document.getElementById('status-icon-wrap');
+    const iconUnlocked = document.getElementById('icon-unlocked');
+    const iconLocked = document.getElementById('icon-locked');
+    const statusBadge = document.getElementById('status-badge');
+    const statusSubtext = document.getElementById('status-subtext');
+    const audioDot = document.getElementById('audio-dot');
+    const audioStatusText = document.getElementById('audio-status-text');
+    const testSirenBtn = document.getElementById('test-siren-btn');
+    const alarmOverlay = document.getElementById('alarm-overlay');
+    const triggerReasonEl = document.getElementById('trigger-reason');
+    const triggerTimestampEl = document.getElementById('trigger-timestamp');
+    const dismissAlarmBtn = document.getElementById('dismiss-alarm-btn');
+    const toastBanner = document.getElementById('toast-banner');
+    const toastMessage = document.getElementById('toast-message');
+
+    // ==========================================
+    // 3. WEB AUDIO API SIREN & VIBRATION ENGINE
+    // ==========================================
+
+    /**
+     * Initializes and unlocks the Web Audio API context on user gesture.
+     * Required by iOS Safari and Android Chrome before any sound can play.
+     */
+    function unlockAudioContext() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+          audioStatusText.textContent = 'Web Audio unsupported on this browser';
+          return false;
+        }
+
+        if (!audioCtx) {
+          audioCtx = new AudioContextClass();
+        }
+
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        // Play a silent 1ms buffer to fully unlock iOS Safari audio hardware
+        const silentBuffer = audioCtx.createBuffer(1, 1, 22050);
+        const source = audioCtx.createBufferSource();
+        source.buffer = silentBuffer;
+        source.connect(audioCtx.destination);
+        source.start(0);
+
+        state.audioUnlocked = true;
+        audioDot.classList.remove('bg-amber-500');
+        audioDot.classList.add('bg-emerald-400');
+        audioStatusText.textContent = 'Mobile audio unlocked & siren ready';
+        return true;
+      } catch (err) {
+        console.error('AudioContext unlock failed:', err);
+        return false;
+      }
+    }
+
+    /**
+     * Starts a loud, piercing two-tone emergency siren using Web Audio API
+     * and triggers continuous mobile vibration patterns.
+     */
+    function startSirenAndVibration() {
+      // Prevent duplicate audio oscillators
+      if (sirenOscillator) return;
+
+      try {
+        unlockAudioContext();
+
+        if (audioCtx) {
+          sirenOscillator = audioCtx.createOscillator();
+          sirenGain = audioCtx.createGain();
+
+          // Sawtooth wave cuts through ambient noise like a real piercing alarm
+          sirenOscillator.type = 'sawtooth';
+          sirenOscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
+
+          // Maximum safe gain without harsh digital clipping
+          sirenGain.gain.setValueAtTime(0.85, audioCtx.currentTime);
+
+          sirenOscillator.connect(sirenGain);
+          sirenGain.connect(audioCtx.destination);
+          sirenOscillator.start();
+
+          // Alternate frequencies rapidly between 880Hz (A5) and 1320Hz (E6)
+          let highTone = true;
+          sirenInterval = setInterval(() => {
+            if (!audioCtx || !sirenOscillator) return;
+            const now = audioCtx.currentTime;
+            const targetFreq = highTone ? 1320 : 880;
+            sirenOscillator.frequency.setTargetAtTime(targetFreq, now, 0.03);
+            highTone = !highTone;
+          }, 260);
+        }
+      } catch (err) {
+        console.error('Failed to start Web Audio siren:', err);
+      }
+
+      // Trigger mobile vibration pattern immediately and repeat while ringing
+      triggerVibrationPattern();
+      if (!vibrationInterval) {
+        vibrationInterval = setInterval(triggerVibrationPattern, 2000);
+      }
+    }
+
+    /**
+     * Helper to trigger Vibration API safely on supported mobile devices
+     */
+    function triggerVibrationPattern() {
+      try {
+        if ('vibrate' in navigator) {
+          navigator.vibrate([500, 200, 500, 200, 500]);
+        }
+      } catch (err) {
+        // Ignore on unsupported desktop browsers
+      }
+    }
+
+    /**
+     * Stops the Web Audio siren oscillator and clears vibration loops
+     */
+    function stopSirenAndVibration() {
+      if (sirenInterval) {
+        clearInterval(sirenInterval);
+        sirenInterval = null;
+      }
+
+      if (sirenOscillator) {
+        try {
+          sirenOscillator.stop();
+          sirenOscillator.disconnect();
+        } catch (e) {
+          // Oscillator already stopped
+        }
+        sirenOscillator = null;
+      }
+
+      if (sirenGain) {
+        try {
+          sirenGain.disconnect();
+        } catch (e) {}
+        sirenGain = null;
+      }
+
+      if (vibrationInterval) {
+        clearInterval(vibrationInterval);
+        vibrationInterval = null;
+      }
+
+      try {
+        if ('vibrate' in navigator) {
+          navigator.vibrate(0); // Cancel ongoing vibration
+        }
+      } catch (e) {}
+    }
+
+    /**
+     * Requests Screen Wake Lock if supported so mobile screens don't dim/sleep accidentally
+     */
+    async function requestScreenWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLockSentinel) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeLockSentinel.addEventListener('release', () => {
+            wakeLockSentinel = null;
+          });
+        }
+      } catch (err) {
+        // Wake lock may be denied in low battery mode; non-critical
+      }
+    }
+
+    function releaseScreenWakeLock() {
+      if (wakeLockSentinel) {
+        try {
+          wakeLockSentinel.release();
+        } catch (e) {}
+        wakeLockSentinel = null;
+      }
+    }
+
+    // ==========================================
+    // 4. FOCUS LOCK & EXIT DETECTION SYSTEM
+    // ==========================================
+
+    /**
+     * Toggles the armed state of the Exit Alarm
+     */
+    function toggleArmLock() {
+      // Always unlock audio on button tap
+      unlockAudioContext();
+
+      state.isArmed = !state.isArmed;
+
+      if (state.isArmed) {
+        requestScreenWakeLock();
+        updateSecurityUI();
+        showToast('Focus Lock ARMED. Do not leave this screen!', 'emerald');
+      } else {
+        releaseScreenWakeLock();
+        if (state.isAlarmRinging) {
+          dismissAlarm();
+        }
+        updateSecurityUI();
+        showToast('Focus Lock disarmed.', 'zinc');
+      }
+    }
+
+    /**
+     * Updates top header card visuals to reflect Armed vs Disarmed state
+     */
+    function updateSecurityUI() {
+      if (state.isArmed) {
+        securityCard.classList.remove('border-zinc-800');
+        securityCard.classList.add('border-emerald-500/60', 'bg-emerald-950/20');
+
+        statusIconWrap.classList.remove('bg-zinc-800', 'text-zinc-400');
+        statusIconWrap.classList.add('bg-emerald-500/20', 'text-emerald-400', 'animate-shield');
+        iconUnlocked.classList.add('hidden');
+        iconLocked.classList.remove('hidden');
+
+        statusBadge.textContent = 'Armed';
+        statusBadge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        statusSubtext.textContent = 'Monitoring tab switches, app exits & screen lock';
+
+        armToggleBtn.textContent = 'Disarm';
+        armToggleBtn.classList.remove('bg-emerald-600', 'hover:bg-emerald-500', 'text-white');
+        armToggleBtn.classList.add('bg-zinc-800', 'hover:bg-zinc-700', 'text-zinc-200', 'border', 'border-zinc-700');
+      } else {
+        securityCard.classList.add('border-zinc-800');
+        securityCard.classList.remove('border-emerald-500/60', 'bg-emerald-950/20');
+
+        statusIconWrap.classList.add('bg-zinc-800', 'text-zinc-400');
+        statusIconWrap.classList.remove('bg-emerald-500/20', 'text-emerald-400', 'animate-shield');
+        iconUnlocked.classList.remove('hidden');
+        iconLocked.classList.add('hidden');
+
+        statusBadge.textContent = 'Disarmed';
+        statusBadge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400';
+        statusSubtext.textContent = 'Tap Arm to unlock audio & guard tab exit';
+
+        armToggleBtn.textContent = 'Arm Lock';
+        armToggleBtn.classList.add('bg-emerald-600', 'hover:bg-emerald-500', 'text-white');
+        armToggleBtn.classList.remove('bg-zinc-800', 'hover:bg-zinc-700', 'text-zinc-200', 'border', 'border-zinc-700');
+      }
+    }
+
+    /**
+     * Fires the alarm when an exit, tab switch, or window blur is detected while armed
+     */
+    function triggerExitAlarm(reasonText) {
+      if (!state.isArmed) return;
+
+      // Throttle rapid duplicate triggers within 300ms
+      const now = Date.now();
+      if (state.isAlarmRinging && now - state.lastTriggerTime < 300) {
+        return;
+      }
+
+      state.isAlarmRinging = true;
+      state.triggerCount += 1;
+      state.lastTriggerTime = now;
+
+      // Update overlay details
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      triggerReasonEl.textContent = reasonText;
+      triggerTimestampEl.textContent = `Detected at ${timeStr} • Incident #${state.triggerCount}`;
+
+      // Show full-screen flashing red alert overlay
+      alarmOverlay.classList.remove('hidden');
+      alarmOverlay.classList.add('flex');
+
+      // Start siren and vibration
+      startSirenAndVibration();
+    }
+
+    /**
+     * Dismisses the ringing alarm overlay and silences the siren
+     */
+    function dismissAlarm() {
+      state.isAlarmRinging = false;
+      stopSirenAndVibration();
+
+      alarmOverlay.classList.add('hidden');
+      alarmOverlay.classList.remove('flex');
+
+      // Re-acquire wake lock if still armed
+      if (state.isArmed) {
+        requestScreenWakeLock();
+      }
+    }
+
+    // Event Listeners for App Exit / Tab Switch / Window Blur
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && state.isArmed) {
+        triggerExitAlarm('Tab switched, browser minimized, or screen locked.');
+      }
+    });
+
+    window.addEventListener('pagehide', () => {
+      if (state.isArmed) {
+        triggerExitAlarm('Page navigation or mobile app switch detected.');
+      }
+    });
+
+    window.addEventListener('blur', () => {
+      if (state.isArmed) {
+        triggerExitAlarm('Window focus lost (switched apps or opened notification shade).');
+      }
+    });
+
+    window.addEventListener('beforeunload', (event) => {
+      if (state.isArmed) {
+        triggerExitAlarm('Attempted to close or reload the calculator tab.');
+        // Standard browser confirmation prompt when trying to close tab/window
+        event.preventDefault();
+        event.returnValue = 'Focus Lock is armed! Exiting will trigger the alarm.';
+        return event.returnValue;
+      }
+    });
+
+    // ==========================================
+    // 5. CALCULATOR LOGIC
+    // ==========================================
+
+    function formatDisplayNumber(numStr) {
+      if (numStr === 'Error') return 'Error';
+      if (numStr === '-' || numStr === '-0') return numStr;
+
+      const parts = numStr.split('.');
+      const integerPart = parts[0];
+      const decimalPart = parts[1];
+
+      // Handle scientific notation for very large/small numbers
+      if (integerPart.length > 12 && !numStr.includes('e')) {
+        const parsed = parseFloat(numStr);
+        return parsed.toExponential(5);
+      }
+
+      const formattedInt = Number(integerPart).toLocaleString('en-US', {
+        maximumFractionDigits: 0
+      });
+
+      if (isNaN(Number(integerPart))) return numStr;
+      return decimalPart !== undefined ? `${formattedInt}.${decimalPart}` : formattedInt;
+    }
+
+    function updateDisplay() {
+      displayEl.textContent = formatDisplayNumber(state.currentValue);
+      historyEl.textContent = state.historyText;
+
+      // Dynamically scale font size for longer numbers
+      const len = displayEl.textContent.length;
+      if (len > 13) {
+        displayEl.className = 'font-mono-calc text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1 truncate max-w-full';
+      } else if (len > 9) {
+        displayEl.className = 'font-mono-calc text-3xl sm:text-4xl font-bold tracking-tight text-white mt-1 truncate max-w-full';
+      } else {
+        displayEl.className = 'font-mono-calc text-4xl sm:text-5xl font-bold tracking-tight text-white mt-1 truncate max-w-full';
+      }
+    }
+
+    function inputDigit(digit) {
+      if (state.currentValue === 'Error') {
+        state.currentValue = digit;
+        state.waitingForOperand = false;
+        updateDisplay();
+        return;
+      }
+
+      if (state.waitingForOperand) {
+        state.currentValue = digit;
+        state.waitingForOperand = false;
+      } else {
+        if (state.currentValue.replace(/[^0-9]/g, '').length >= 15) return;
+        state.currentValue = state.currentValue === '0' ? digit : state.currentValue + digit;
+      }
+      updateDisplay();
+    }
+
+    function inputDecimal() {
+      if (state.currentValue === 'Error') {
+        state.currentValue = '0.';
+        state.waitingForOperand = false;
+        updateDisplay();
+        return;
+      }
+
+      if (state.waitingForOperand) {
+        state.currentValue = '0.';
+        state.waitingForOperand = false;
+        updateDisplay();
+        return;
+      }
+
+      if (!state.currentValue.includes('.')) {
+        state.currentValue += '.';
+        updateDisplay();
+      }
+    }
+
+    function clearAll() {
+      state.currentValue = '0';
+      state.previousValue = null;
+      state.operator = null;
+      state.waitingForOperand = false;
+      state.historyText = '';
+      updateDisplay();
+    }
+
+    function handleBackspace() {
+      if (state.waitingForOperand || state.currentValue === 'Error') {
+        state.currentValue = '0';
+        state.waitingForOperand = false;
+        updateDisplay();
+        return;
+      }
+
+      if (state.currentValue.length === 1 || (state.currentValue.length === 2 && state.currentValue.startsWith('-'))) {
+        state.currentValue = '0';
+      } else {
+        state.currentValue = state.currentValue.slice(0, -1);
+      }
+      updateDisplay();
+    }
+
+    function handlePercent() {
+      if (state.currentValue === 'Error') return;
+      const val = parseFloat(state.currentValue);
+      if (isNaN(val)) return;
+
+      const result = val / 100;
+      state.currentValue = String(parseFloat(result.toPrecision(12)));
+      updateDisplay();
+    }
+
+    function handleNegate() {
+      if (state.currentValue === 'Error' || state.currentValue === '0') return;
+      if (state.currentValue.startsWith('-')) {
+        state.currentValue = state.currentValue.slice(1);
+      } else {
+        state.currentValue = '-' + state.currentValue;
+      }
+      updateDisplay();
+    }
+
+    function getOperatorSymbol(op) {
+      const symbols = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+      return symbols[op] || op;
+    }
+
+    function performCalculation(first, second, op) {
+      switch (op) {
+        case '+': return first + second;
+        case '-': return first - second;
+        case '*': return first * second;
+        case '/':
+          if (second === 0) return 'Error';
+          return first / second;
+        default: return second;
+      }
+    }
+
+    function handleOperator(nextOperator) {
+      if (state.currentValue === 'Error') {
+        clearAll();
+        return;
+      }
+
+      const inputValue = parseFloat(state.currentValue);
+
+      if (state.operator && state.waitingForOperand) {
+        state.operator = nextOperator;
+        state.historyText = `${formatDisplayNumber(String(state.previousValue))} ${getOperatorSymbol(nextOperator)}`;
+        updateDisplay();
+        return;
+      }
+
+      if (state.previousValue === null) {
+        state.previousValue = inputValue;
+      } else if (state.operator) {
+        const result = performCalculation(state.previousValue, inputValue, state.operator);
+        if (result === 'Error') {
+          state.currentValue = 'Error';
+          state.previousValue = null;
+          state.operator = null;
+          state.historyText = '';
+          updateDisplay();
+          return;
+        }
+        const cleanResult = parseFloat(result.toPrecision(12));
+        state.currentValue = String(cleanResult);
+        state.previousValue = cleanResult;
+      }
+
+      state.waitingForOperand = true;
+      state.operator = nextOperator;
+      state.historyText = `${formatDisplayNumber(String(state.previousValue))} ${getOperatorSymbol(nextOperator)}`;
+      updateDisplay();
+    }
+
+    function handleEquals() {
+      if (!state.operator || state.previousValue === null || state.currentValue === 'Error') {
+        return;
+      }
+
+      const inputValue = parseFloat(state.currentValue);
+      const result = performCalculation(state.previousValue, inputValue, state.operator);
+
+      state.historyText = `${formatDisplayNumber(String(state.previousValue))} ${getOperatorSymbol(state.operator)} ${formatDisplayNumber(String(inputValue))} =`;
+
+      if (result === 'Error') {
+        state.currentValue = 'Error';
+      } else {
+        const cleanResult = parseFloat(result.toPrecision(12));
+        state.currentValue = String(cleanResult);
+      }
+
+      state.previousValue = null;
+      state.operator = null;
+      state.waitingForOperand = true;
+      updateDisplay();
+    }
+
+    // ==========================================
+    // 6. UI HELPERS & EVENT BINDINGS
+    // ==========================================
+
+    function showToast(message, color = 'emerald') {
+      toastMessage.textContent = message;
+      const dot = document.getElementById('toast-dot');
+      dot.className = `w-2 h-2 rounded-full bg-${color}-400`;
+
+      toastBanner.classList.remove('hidden');
+      toastBanner.classList.add('flex');
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastBanner.classList.add('hidden');
+        toastBanner.classList.remove('flex');
+      }, 2800);
+    }
+
+    // Bind Arm Lock Button
+    armToggleBtn.addEventListener('click', toggleArmLock);
+
+    // Bind Test Siren Button (plays a brief 0.7s test chirp so user verifies volume)
+    testSirenBtn.addEventListener('click', () => {
+      unlockAudioContext();
+      if (!audioCtx) return;
+
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(980, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1320, audioCtx.currentTime + 0.35);
+        gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.65);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.65);
+
+        triggerVibrationPattern();
+        showToast('Siren & vibration test played!', 'emerald');
+      } catch (err) {
+        showToast('Tap Arm Lock first to enable audio.', 'amber');
+      }
+    });
+
+    // Bind Dismiss Alarm Button
+    dismissAlarmBtn.addEventListener('click', dismissAlarm);
+
+    // Bind Keypad Buttons
+    document.querySelectorAll('.calc-btn').forEach((button) => {
+      button.addEventListener('click', () => {
+        // Subtle tactile tick vibration on mobile keypad presses when not ringing
+        if (!state.isAlarmRinging && 'vibrate' in navigator) {
+          try { navigator.vibrate(12); } catch (e) {}
+        }
+
+        const num = button.getAttribute('data-number');
+        const op = button.getAttribute('data-operator');
+        const action = button.getAttribute('data-action');
+
+        if (num !== null) inputDigit(num);
+        else if (op !== null) handleOperator(op);
+        else if (action === 'decimal') inputDecimal();
+        else if (action === 'clear') clearAll();
+        else if (action === 'backspace') handleBackspace();
+        else if (action === 'percent') handlePercent();
+        else if (action === 'negate') handleNegate();
+        else if (action === 'equals') handleEquals();
+      });
+    });
+
+    // Keyboard support for desktop users
+    window.addEventListener('keydown', (e) => {
+      if (state.isAlarmRinging) {
+        if (e.key === 'Escape' || e.key === 'Enter') {
+          dismissAlarm();
+        }
+        return;
+      }
+
+      if (e.key >= '0' && e.key <= '9') {
+        e.preventDefault();
+        inputDigit(e.key);
+      } else if (e.key === '.') {
+        e.preventDefault();
+        inputDecimal();
+      } else if (e.key === '+' || e.key === '-' || e.key === '*' || e.key === '/') {
+        e.preventDefault();
+        handleOperator(e.key);
+      } else if (e.key === 'Enter' || e.key === '=') {
+        e.preventDefault();
+        handleEquals();
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleBackspace();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        clearAll();
+      } else if (e.key === '%') {
+        e.preventDefault();
+        handlePercent();
+      }
+    });
+
+    // Initialize display on load
+    window.onload = () => {
+      updateDisplay();
+    };
+  </script>
+</body>
+</html>
